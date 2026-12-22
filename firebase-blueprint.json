@@ -1,0 +1,337 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile, subscription plan, language preference, and favourite calculators.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "admin"]
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["free", "premium"]
+        },
+        "planBillingCycle": {
+          "type": "string",
+          "enum": ["none", "monthly", "yearly"]
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "hi", "mr"]
+        },
+        "favorites": {
+          "type": "array",
+          "description": "Bounded list of up to 35 calculator IDs"
+        },
+        "savedCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "role", "plan", "planBillingCycle", "preferredLanguage", "favorites", "savedCount", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin allowlist entry keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "SavedCalculation": {
+      "title": "SavedCalculation",
+      "description": "A user's saved engineering calculation snapshot with inputs, results, formula, and notes.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "calculatorId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "calculatorTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "formula": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "standardRef": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "inputs": {
+          "type": "object"
+        },
+        "results": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "calculatorId", "calculatorTitle", "summary", "notes", "formula", "standardRef", "inputs", "results", "createdAt"]
+    },
+    "FormulaEntry": {
+      "title": "FormulaEntry",
+      "description": "Admin-editable electrical engineering formula reference entry.",
+      "type": "object",
+      "properties": {
+        "formulaId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "enum": ["single_phase", "three_phase", "motor", "cable", "transformer", "power_factor", "protection", "fundamentals"]
+        },
+        "equation": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "explanation": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "example": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "units": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "standardRef": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "isPremium": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["formulaId", "title", "category", "equation", "explanation", "example", "units", "standardRef", "isPremium", "updatedAt"]
+    },
+    "PricingConfig": {
+      "title": "PricingConfig",
+      "description": "Admin-controlled subscription pricing and free plan limits.",
+      "type": "object",
+      "properties": {
+        "monthlyPriceInr": {
+          "type": "number"
+        },
+        "yearlyPriceInr": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["INR", "USD"]
+        },
+        "freeHistoryLimit": {
+          "type": "number"
+        },
+        "premiumHeadline": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "required": ["monthlyPriceInr", "yearlyPriceInr", "currency", "freeHistoryLimit", "premiumHeadline", "updatedAt", "updatedBy"]
+    },
+    "StandardsConfig": {
+      "title": "StandardsConfig",
+      "description": "Admin-editable engineering standard notes, cable ampacity overrides, and motor defaults.",
+      "type": "object",
+      "properties": {
+        "standardsVersion": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "copperTempRef": {
+          "type": "number"
+        },
+        "aluminiumTempRef": {
+          "type": "number"
+        },
+        "defaultVoltage1P": {
+          "type": "number"
+        },
+        "defaultVoltage3P": {
+          "type": "number"
+        },
+        "defaultFrequencyHz": {
+          "type": "number"
+        },
+        "defaultPowerFactor": {
+          "type": "number"
+        },
+        "maxVoltageDropLightingPct": {
+          "type": "number"
+        },
+        "maxVoltageDropPowerPct": {
+          "type": "number"
+        },
+        "copperAmpacityOverrides": {
+          "type": "object"
+        },
+        "aluminiumAmpacityOverrides": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "required": ["standardsVersion", "copperTempRef", "aluminiumTempRef", "defaultVoltage1P", "defaultVoltage3P", "defaultFrequencyHz", "defaultPowerFactor", "maxVoltageDropLightingPct", "maxVoltageDropPowerPct", "copperAmpacityOverrides", "aluminiumAmpacityOverrides", "updatedAt", "updatedBy"]
+    },
+    "SubscriptionRequest": {
+      "title": "SubscriptionRequest",
+      "description": "User-submitted upgrade request awaiting admin activation/approval.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "billingCycle": {
+          "type": "string",
+          "enum": ["monthly", "yearly"]
+        },
+        "amountInr": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "transactionNote": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "userEmail", "displayName", "billingCycle", "amountInr", "status", "transactionNote", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile documents (PII protected: owner or admin only)."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin UID registry (read by self/admin, write by admin)."
+    },
+    "/calculations/{calcId}": {
+      "schema": { "$ref": "#/entities/SavedCalculation" },
+      "description": "Saved electrical calculation history owned strictly by ownerId."
+    },
+    "/formulas/{formulaId}": {
+      "schema": { "$ref": "#/entities/FormulaEntry" },
+      "description": "Publicly readable electrical formula library editable by admins."
+    },
+    "/config/pricing": {
+      "schema": { "$ref": "#/entities/PricingConfig" },
+      "description": "Global subscription pricing configuration editable by admins."
+    },
+    "/config/standards": {
+      "schema": { "$ref": "#/entities/StandardsConfig" },
+      "description": "Global engineering standards and cable ampacity overrides editable by admins."
+    },
+    "/subscriptionRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/SubscriptionRequest" },
+      "description": "Upgrade requests from users; approved/rejected by admins."
+    }
+  }
+}

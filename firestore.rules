@@ -1,0 +1,354 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Global Hardened Primitives
+    // ------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'aiplannettech@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidOptionalUrl(val) {
+      return val is string && val.size() <= 500;
+    }
+
+    function isValidFavorites(favs) {
+      return favs is list &&
+        favs.size() <= 35 &&
+        (favs.size() == 0 || (favs[0] is string && favs[0].size() <= 64));
+    }
+
+    // ------------------------------------------------------------------
+    // Entity Validation Blueprints (strictly matching firebase-blueprint.json)
+    // ------------------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'role', 'plan', 'planBillingCycle',
+          'preferredLanguage', 'favorites', 'savedCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoURL', 'role', 'plan', 'planBillingCycle',
+          'planExpiresAtMs', 'preferredLanguage', 'favorites', 'savedCount', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        (!('photoURL' in data) || isValidOptionalUrl(data.photoURL)) &&
+        data.role in ['user', 'admin'] &&
+        data.plan in ['free', 'premium'] &&
+        data.planBillingCycle in ['none', 'monthly', 'yearly'] &&
+        (!('planExpiresAtMs' in data) || (data.planExpiresAtMs is number && data.planExpiresAtMs >= 0)) &&
+        data.preferredLanguage in ['en', 'hi', 'mr'] &&
+        isValidFavorites(data.favorites) &&
+        data.savedCount is number && data.savedCount >= 0 && data.savedCount <= 100000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'grantedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.grantedAt is timestamp;
+    }
+
+    function isValidSavedCalculation(data) {
+      return data.keys().hasAll([
+          'ownerId', 'calculatorId', 'calculatorTitle', 'summary',
+          'notes', 'formula', 'standardRef', 'inputs', 'results', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'calculatorId', 'calculatorTitle', 'summary',
+          'notes', 'formula', 'standardRef', 'inputs', 'results', 'createdAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.calculatorId) && data.calculatorId.size() <= 64 &&
+        data.calculatorTitle is string && data.calculatorTitle.size() >= 1 && data.calculatorTitle.size() <= 120 &&
+        data.summary is string && data.summary.size() <= 300 &&
+        data.notes is string && data.notes.size() <= 500 &&
+        data.formula is string && data.formula.size() <= 400 &&
+        data.standardRef is string && data.standardRef.size() <= 160 &&
+        data.inputs is map && data.inputs.size() <= 40 &&
+        data.results is map && data.results.size() <= 40 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidFormulaEntry(data) {
+      return data.keys().hasAll([
+          'formulaId', 'title', 'category', 'equation', 'explanation',
+          'example', 'units', 'standardRef', 'isPremium', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'formulaId', 'title', 'category', 'equation', 'explanation',
+          'example', 'units', 'standardRef', 'isPremium', 'updatedAt'
+        ]) &&
+        isValidId(data.formulaId) && data.formulaId.size() <= 64 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.category in [
+          'single_phase', 'three_phase', 'motor', 'cable',
+          'transformer', 'power_factor', 'protection', 'fundamentals'
+        ] &&
+        data.equation is string && data.equation.size() >= 1 && data.equation.size() <= 240 &&
+        data.explanation is string && data.explanation.size() <= 1000 &&
+        data.example is string && data.example.size() <= 1000 &&
+        data.units is string && data.units.size() <= 400 &&
+        data.standardRef is string && data.standardRef.size() <= 160 &&
+        data.isPremium is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPricingConfig(data) {
+      return data.keys().hasAll([
+          'monthlyPriceInr', 'yearlyPriceInr', 'currency',
+          'freeHistoryLimit', 'premiumHeadline', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'monthlyPriceInr', 'yearlyPriceInr', 'currency',
+          'freeHistoryLimit', 'premiumHeadline', 'upiId', 'upiPayeeName', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.monthlyPriceInr is number && data.monthlyPriceInr >= 0 && data.monthlyPriceInr <= 100000 &&
+        data.yearlyPriceInr is number && data.yearlyPriceInr >= 0 && data.yearlyPriceInr <= 1000000 &&
+        data.currency in ['INR', 'USD'] &&
+        data.freeHistoryLimit is number && data.freeHistoryLimit >= 1 && data.freeHistoryLimit <= 500 &&
+        data.premiumHeadline is string && data.premiumHeadline.size() >= 1 && data.premiumHeadline.size() <= 160 &&
+        (!('upiId' in data) || (data.upiId is string && data.upiId.size() <= 100)) &&
+        (!('upiPayeeName' in data) || (data.upiPayeeName is string && data.upiPayeeName.size() <= 100)) &&
+        data.updatedAt is timestamp &&
+        isValidId(data.updatedBy);
+    }
+
+    function isValidStandardsConfig(data) {
+      return data.keys().hasAll([
+          'standardsVersion', 'copperTempRef', 'aluminiumTempRef',
+          'defaultVoltage1P', 'defaultVoltage3P', 'defaultFrequencyHz',
+          'defaultPowerFactor', 'maxVoltageDropLightingPct', 'maxVoltageDropPowerPct',
+          'copperAmpacityOverrides', 'aluminiumAmpacityOverrides', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'standardsVersion', 'copperTempRef', 'aluminiumTempRef',
+          'defaultVoltage1P', 'defaultVoltage3P', 'defaultFrequencyHz',
+          'defaultPowerFactor', 'maxVoltageDropLightingPct', 'maxVoltageDropPowerPct',
+          'copperAmpacityOverrides', 'aluminiumAmpacityOverrides', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.standardsVersion is string && data.standardsVersion.size() >= 1 && data.standardsVersion.size() <= 64 &&
+        data.copperTempRef is number && data.copperTempRef >= 20 && data.copperTempRef <= 90 &&
+        data.aluminiumTempRef is number && data.aluminiumTempRef >= 20 && data.aluminiumTempRef <= 90 &&
+        data.defaultVoltage1P is number && data.defaultVoltage1P >= 100 && data.defaultVoltage1P <= 500 &&
+        data.defaultVoltage3P is number && data.defaultVoltage3P >= 190 && data.defaultVoltage3P <= 1000 &&
+        data.defaultFrequencyHz is number && data.defaultFrequencyHz >= 45 && data.defaultFrequencyHz <= 65 &&
+        data.defaultPowerFactor is number && data.defaultPowerFactor >= 0.1 && data.defaultPowerFactor <= 1.0 &&
+        data.maxVoltageDropLightingPct is number && data.maxVoltageDropLightingPct >= 0.5 && data.maxVoltageDropLightingPct <= 10 &&
+        data.maxVoltageDropPowerPct is number && data.maxVoltageDropPowerPct >= 0.5 && data.maxVoltageDropPowerPct <= 15 &&
+        data.copperAmpacityOverrides is map && data.copperAmpacityOverrides.size() <= 30 &&
+        data.aluminiumAmpacityOverrides is map && data.aluminiumAmpacityOverrides.size() <= 30 &&
+        data.updatedAt is timestamp &&
+        isValidId(data.updatedBy);
+    }
+
+    function isValidSubscriptionRequest(data) {
+      return data.keys().hasAll([
+          'ownerId', 'userEmail', 'displayName', 'billingCycle',
+          'amountInr', 'status', 'transactionNote', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'userEmail', 'displayName', 'billingCycle',
+          'amountInr', 'status', 'transactionNote', 'proofImageDataUrl', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 160 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.billingCycle in ['monthly', 'yearly'] &&
+        data.amountInr is number && data.amountInr >= 0 && data.amountInr <= 1000000 &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        data.transactionNote is string && data.transactionNote.size() <= 240 &&
+        (!('proofImageDataUrl' in data) || (data.proofImageDataUrl is string && data.proofImageDataUrl.size() <= 200000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // /users/{userId} — PII Protected (Owner or Admin only)
+    // ------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().role == 'user' &&
+        incoming().plan == 'free' &&
+        incoming().planBillingCycle == 'none' &&
+        incoming().savedCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'preferredLanguage', 'favorites', 'savedCount', 'updatedAt'])
+          ) ||
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['plan', 'planBillingCycle', 'planExpiresAtMs', 'role', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // /admins/{adminId}
+    // ------------------------------------------------------------------
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(adminId) && isValidAdminRecord(incoming()) && incoming().uid == adminId && incoming().grantedAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // /calculations/{calcId} — Strictly scoped to ownerId
+    // ------------------------------------------------------------------
+    match /calculations/{calcId} {
+      allow get: if isValidId(calcId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() &&
+        isValidId(calcId) &&
+        isValidSavedCalculation(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(calcId) &&
+        isValidSavedCalculation(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['notes'])) ||
+          isAdmin()
+        );
+
+      allow delete: if isValidId(calcId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // ------------------------------------------------------------------
+    // /formulas/{formulaId} — Public read, Admin write
+    // ------------------------------------------------------------------
+    match /formulas/{formulaId} {
+      allow get: if isValidId(formulaId);
+      allow list: if true;
+
+      allow create: if isAdmin() &&
+        isValidId(formulaId) &&
+        isValidFormulaEntry(incoming()) &&
+        incoming().formulaId == formulaId &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(formulaId) &&
+        isValidFormulaEntry(incoming()) &&
+        incoming().formulaId == existing().formulaId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'equation', 'explanation', 'example',
+          'units', 'standardRef', 'isPremium', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(formulaId) && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // /config/{configId} — Public read (pricing & standards), Admin write
+    // ------------------------------------------------------------------
+    match /config/pricing {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAdmin() &&
+        isValidPricingConfig(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /config/standards {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAdmin() &&
+        isValidStandardsConfig(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // /subscriptionRequests/{requestId} — Owner create/read, Admin approve
+    // ------------------------------------------------------------------
+    match /subscriptionRequests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() &&
+        isValidId(requestId) &&
+        isValidSubscriptionRequest(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(requestId) &&
+        isValidSubscriptionRequest(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'transactionNote', 'updatedAt']);
+
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+  }
+}

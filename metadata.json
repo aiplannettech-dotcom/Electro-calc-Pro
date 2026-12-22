@@ -1,0 +1,6 @@
+{
+  "name": "Electro Calc Pro",
+  "description": "Professional electrical engineering calculator, verified IS/IEC cable ampacity tables, motor rating analyzer, formula library, and PDF report generator.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
